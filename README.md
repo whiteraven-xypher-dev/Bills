@@ -3,7 +3,7 @@
 Luke's bills calendar — a dark dashboard that shows what's due this week, before payday, and by account, with a month calendar, paid tick-offs, and calendar alerts.
 
 ## Live app
-Once GitHub Pages is on: `https://whiteraven-xypher-dev.github.io/bills/`
+Once GitHub Pages is on: `https://whiteraven-xypher-dev.github.io/Bills/`
 
 ## Install on your phone
 - **iPhone:** open the link in Safari → Share → **Add to Home Screen**.
