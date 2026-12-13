@@ -209,7 +209,7 @@ const short=d=>DAYS[d.getDay()]+' '+d.getDate()+' '+MONTHS[d.getMonth()].slice(0
 const lsGet=(k,f)=>{try{const v=localStorage.getItem(k);return v==null?f:JSON.parse(v)}catch(e){return f}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
-let bills=[],paid={},settings={income:1423.92,payday:2,remind:2,lastSync:''},db=null,dl=null,mode='loading';
+let bills=[],paid={},settings={income:0,payday:2,remind:2,lastSync:''},db=null,dl=null,mode='loading';
 let filter=lsGet('bills.filter','all'),showAll=false;
 let view=(()=>{const t=today();return new Date(t.getFullYear(),t.getMonth(),1)})();
 
