@@ -72,7 +72,7 @@ header .sub{color:var(--mut);font-size:14px}
 .link{background:none;border:0;padding:0;color:var(--grn);font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:32px}
 </style>
 <section class="pn" id="pWeek">
-  <div class="lbl"><span>This week</span><button class="link" id="payEdit">Pay settings</button></div>
+  <div class="lbl"><span>This week</span><button class="link" id="payEdit">Settings</button></div>
   <div class="big">
     <div><span class="lbl">Due next 7 days</span><b class="mono o" id="w7"></b><small id="w7n"></small></div>
     <div><span class="lbl" id="bpLbl">Before payday</span><b class="mono" id="wbp"></b><small id="wbpn"></small></div>
@@ -165,7 +165,7 @@ header .sub{color:var(--mut);font-size:14px}
   <div class="div"></div>
   <div class="lbl" style="margin-bottom:0">Backup</div>
   <div class="bx"><button class="btn sec" id="expBtn">Export backup</button><label class="btn sec" style="display:flex;align-items:center;justify-content:center">Import backup<input type="file" id="impFile" accept=".json,application/json" hidden></label></div>
-  <div class="note">Moves your bills between the Claude page and your own app, or keeps a safe copy.</div>
+  <div class="note">Moves your bills between versions of the app, or keeps a safe copy.</div>
 </section>
 </main>
 </div>
@@ -188,6 +188,18 @@ header .sub{color:var(--mut);font-size:14px}
 </style>
 <div class="scrim" id="scrim"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"></div>
+
+<style>
+#gate{position:fixed;inset:0;z-index:40;background:radial-gradient(120% 80% at 50% 0%,#1d2a22 0%,var(--bg) 60%);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 24px) 20px calc(env(safe-area-inset-bottom) + 24px);overflow:auto}
+#gate[hidden]{display:none}
+.gc{width:100%;max-width:400px}
+.gc svg{display:block}
+.gc h2{font-size:32px;line-height:1.08;font-weight:800;margin:18px 0 8px}
+.gc p{color:var(--mut);margin:0 0 6px}
+.ge{color:var(--red);min-height:24px;font-weight:600;margin-top:12px}
+.gc .link{display:block;margin:14px auto 0}
+</style>
+<div id="gate" hidden></div>
 
 <script>
 {
@@ -369,18 +381,86 @@ sheet.addEventListener('click',e=>{
   else if(act==='edit')openEdit(a.dataset.b);
   else if(act==='new')openEdit(null,a.dataset.d);
   else if(act==='toggle'){togglePaid(a.dataset.b,a.dataset.d);openBill(a.dataset.b,a.dataset.d)}
+  else if(act==='lock')lockApp();
+  else if(act==='tosheet'){lsSet('bills.mode','');closeSheet();startStandalone()}
+  else if(act==='chpw'){openSheet('<div class="lbl">Security</div><h2>Change password</h2><form id="cpf"><label class="fld"><span>Current password</span><input name="o" type="password" autocomplete="current-password" required></label><label class="fld"><span>New password (8+ characters)</span><input name="n1" type="password" autocomplete="new-password" minlength="8" required></label><label class="fld"><span>New password again</span><input name="n2" type="password" autocomplete="new-password" minlength="8" required></label><button class="btn" type="submit">Change password</button></form><div class="ge" id="cperr"></div><button class="btn sec" data-act="close">Cancel</button>');
+    $('#cpf').addEventListener('submit',async ev=>{ev.preventDefault();const f=new FormData(ev.target),er=$('#cperr');
+      if(f.get('n1')!==f.get('n2')){er.textContent='New passwords don’t match.';return}
+      try{const j=await call('changePassword',{old:String(f.get('o')),password:String(f.get('n1'))});token=j.token;lsSet('bills.tok',token);closeSheet();toast('Password changed — other devices signed out')}
+      catch(x){er.textContent=x&&x.error==='wrong'?'Current password is wrong.':x&&x.error==='short'?'Use at least 8 characters.':'Couldn’t change it — try again.'}})}
   else if(act==='del'){if(delArm!==a.dataset.b){delArm=a.dataset.b;a.textContent='Tap again to delete';return}delArm='';delBill(a.dataset.b);closeSheet();toast('Bill deleted')}
 });
 
 /* ---- data ---- */
 function lsSave(){lsSet('bills.data',{bills,paid,settings})}
-async function write(fn,msg){if(!db){lsSave();return}try{await fn()}catch(e){toast(e&&e.code==='quota_exceeded'?'Storage is full':msg||'Could not save — check your connection')}}
-function saveBill(b){const i=bills.findIndex(x=>x.id===b.id);if(i<0)bills.push(b);else bills[i]=b;render();write(()=>db.doc('bills/'+b.id).set(b))}
-function delBill(id){bills=bills.filter(b=>b.id!==id);render();write(()=>db.doc('bills/'+id).delete())}
+function cacheSave(){lsSet('bills.cache',{bills,paid,settings})}
+async function write(fn,act,data){
+  if(mode==='sheet'){cacheSave();try{await call(act,data)}catch(e){if(!(e&&e.error==='auth'))toast(e&&e.error==='network'?'No signal — change not saved to your sheet':'Couldn’t save to your sheet')}return}
+  if(!db){lsSave();return}
+  try{await fn()}catch(e){toast(e&&e.code==='quota_exceeded'?'Storage is full':'Could not save — check your connection')}}
+function saveBill(b){const i=bills.findIndex(x=>x.id===b.id);if(i<0)bills.push(b);else bills[i]=b;render();write(()=>db.doc('bills/'+b.id).set(b),'saveBill',{bill:b})}
+function delBill(id){bills=bills.filter(b=>b.id!==id);render();write(()=>db.doc('bills/'+id).delete(),'deleteBill',{id})}
 function togglePaid(id,d){const key=id+'_'+d,b=byId(id);
-  if(paid[key]){delete paid[key];render();write(()=>db.doc('paid/'+key).delete())}
-  else{const p={bill:id,date:d,at:iso(today()),amt:b?+b.amt:0};paid[key]=p;render();write(()=>db.doc('paid/'+key).set(p))}}
-function saveSettings(){render();write(()=>db.doc('meta/settings').set({...settings}))}
+  if(paid[key]){delete paid[key];render();write(()=>db.doc('paid/'+key).delete(),'unsetPaid',{key})}
+  else{const p={bill:id,date:d,at:iso(today()),amt:b?+b.amt:0};paid[key]=p;render();write(()=>db.doc('paid/'+key).set(p),'setPaid',{key,rec:p})}}
+function saveSettings(){render();write(()=>db.doc('meta/settings').set({...settings}),'saveSettings',{settings:{...settings}})}
+
+/* ---- Google Sheet connection ---- */
+let api='',token='',loadingNow=false,polling=false;
+const LOCK_SVG='<svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><rect x="10" y="24" width="36" height="26" rx="7" fill="#3ef07c"/><path d="M18 24v-6a10 10 0 0 1 20 0v6" fill="none" stroke="#f3f4f4" stroke-width="5" stroke-linecap="round"/><circle cx="28" cy="36" r="4" fill="#0b0c0d"/><rect x="26.5" y="37" width="3" height="7" rx="1.5" fill="#0b0c0d"/></svg>';
+async function call(action,data){
+  let r,j;
+  try{r=await fetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,token,...(data||{})})})}catch(e){throw {error:'network'}}
+  try{j=await r.json()}catch(e){throw {error:'bad'}}
+  if(j&&j.error==='auth'){token='';lsSet('bills.tok','');gateAuth('Your session ended — sign in again.')}
+  if(!j||!j.ok)throw (j||{error:'bad'});
+  return j}
+async function load(){
+  if(loadingNow||!token)return;loadingNow=true;
+  try{const j=await call('getAll');bills=j.bills||[];paid=j.paid||{};settings={...settings,...(j.settings||{})};mode='sheet';cacheSave();setLive(true,'Synced');render()}
+  catch(e){if(!(e&&e.error==='auth'))setLive(false,'Offline')}
+  finally{loadingNow=false}}
+function startLocal(){mode='local';const s=lsGet('bills.data',null);if(s){bills=s.bills||[];paid=s.paid||{};settings={...settings,...(s.settings||{})}}setLive(true,'On this phone');render()}
+function startStandalone(){
+  if(lsGet('bills.mode','')==='local')return startLocal();
+  api=lsGet('bills.api','')||'';token=lsGet('bills.tok','')||'';
+  if(!polling){polling=true;setInterval(()=>{if(mode==='sheet'&&document.visibilityState==='visible'&&$('#gate').hidden)load()},60000);
+    document.addEventListener('visibilitychange',()=>{if(mode==='sheet'&&document.visibilityState==='visible'&&$('#gate').hidden)load()})}
+  if(!api){gate('connect');return}
+  const s=lsGet('bills.cache',null);if(s&&token){bills=s.bills||[];paid=s.paid||{};settings={...settings,...(s.settings||{})};mode='sheet';render()}
+  if(!token){gateAuth();return}
+  setLive(false,'Syncing');load()}
+const GV={
+  wait:()=>'<h2>Checking…</h2><p>Connecting to your Google Sheet.</p>',
+  offline:()=>'<h2>Can’t reach your sheet</h2><p>Check your signal and try again.</p><button class="btn" data-g="retry">Try again</button><button class="link" data-g="disconnect">Use a different sheet link</button>',
+  connect:()=>'<h2>Connect your Google Sheet</h2><p>Paste the web app link from Apps Script. It ends in <b>/exec</b>.</p><form data-f="connect"><label class="fld"><span>Web app link</span><input name="url" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" required></label><button class="btn" type="submit">Connect</button></form><button class="link" data-g="local">Use on this phone only (no sync)</button>',
+  create:()=>'<h2>Create your app password</h2><p>You’ll use this to unlock Bills on each device. At least 8 characters.</p><form data-f="create"><label class="fld"><span>Password</span><input name="p1" type="password" autocomplete="new-password" minlength="8" required></label><label class="fld"><span>Type it again</span><input name="p2" type="password" autocomplete="new-password" minlength="8" required></label><button class="btn" type="submit">Create password</button></form>',
+  login:()=>'<h2>Bills is locked</h2><p>Enter your app password to unlock.</p><form data-f="login"><label class="fld"><span>Password</span><input name="pw" type="password" autocomplete="current-password" required></label><button class="btn" type="submit">Unlock</button></form><button class="link" data-g="disconnect">Use a different sheet link</button>'};
+function gate(v,msg){const g=$('#gate');g.hidden=false;g.innerHTML='<div class="gc">'+LOCK_SVG+GV[v]()+'<div class="ge" id="gerr"></div></div>';const fm=g.querySelector('form');if(fm)fm.after($('#gerr'));if(msg)$('#gerr').textContent=msg;const f=g.querySelector('input');if(f)f.focus()}
+async function gateAuth(msg){gate('wait');try{const j=await call('status');gate(j.hasPassword?'login':'create',msg)}catch(e){gate('offline')}}
+function ungate(){const g=$('#gate');g.hidden=true;g.innerHTML=''}
+$('#gate').addEventListener('click',e=>{const a=e.target.closest('[data-g]');if(!a)return;const g=a.dataset.g;
+  if(g==='retry')startStandalone();
+  else if(g==='local'){lsSet('bills.mode','local');ungate();startLocal()}
+  else if(g==='disconnect'){api='';token='';lsSet('bills.api','');lsSet('bills.tok','');lsSet('bills.cache',null);bills=[];paid={};render();gate('connect')}});
+$('#gate').addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target,fd=new FormData(f),err=$('#gerr'),btn=f.querySelector('button');err.textContent='';btn.disabled=true;
+  try{
+    if(f.dataset.f==='connect'){
+      const u=String(fd.get('url')).trim();
+      if(!/^https:\/\/script\.google\.com\/(a\/[\w.-]+\/)?macros\/s\/[\w-]+\/exec$/.test(u)){err.textContent='That isn’t an Apps Script web app link — it should end in /exec.';return}
+      api=u;const j=await call('status');lsSet('bills.api',u);gate(j.hasPassword?'login':'create')}
+    else if(f.dataset.f==='create'){
+      if(fd.get('p1')!==fd.get('p2')){err.textContent='The two passwords don’t match.';return}
+      const j=await call('create',{password:String(fd.get('p1'))});token=j.token;lsSet('bills.tok',token);ungate();setLive(false,'Syncing');await load()}
+    else{
+      const j=await call('login',{password:String(fd.get('pw'))});token=j.token;lsSet('bills.tok',token);ungate();setLive(false,'Syncing');await load()}
+  }catch(x){
+    const c=x&&x.error;
+    err.textContent=c==='network'?'Can’t reach that link. Check it was deployed with access set to Anyone.':c==='wrong'?'Wrong password — '+x.left+' tr'+(x.left===1?'y':'ies')+' left.':c==='locked'?'Too many tries. Try again in '+x.minutes+' min.':c==='short'?'Use at least 8 characters.':c==='exists'?'A password is already set — sign in instead.':'Something went wrong. Try again.';
+    if(c==='exists')gate('login')}
+  finally{btn.disabled=false}});
+async function lockApp(){try{await call('logout')}catch(e){}token='';lsSet('bills.tok','');lsSet('bills.cache',null);bills=[];paid={};render();closeSheet();gateAuth()}
 
 /* ---- calendar file ---- */
 function icsText(s){return String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n')}
@@ -416,6 +496,7 @@ $('#impFile').addEventListener('change',async ev=>{
   const old=bills.map(b=>b.id);
   bills=nb;paid={...paid,...np};if(d.settings)settings={...settings,income:+d.settings.income||settings.income,payday:+d.settings.payday||settings.payday,remind:+d.settings.remind||0};
   render();toast('Importing '+nb.length+' bills…');
+  if(mode==='sheet'){try{await call('importAll',{bills:nb,paid:np,settings});cacheSave();toast('Imported '+nb.length+' bills to your sheet')}catch(e){toast('Import didn’t reach your sheet — try again')}return}
   if(!db){lsSave();toast('Imported '+nb.length+' bills');return}
   try{for(const b of nb)await db.doc('bills/'+b.id).set(b);
     for(const id of old)if(!nb.some(b=>b.id===id))await db.doc('bills/'+id).delete();
@@ -442,7 +523,10 @@ $('#prev').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.g
 $('#next').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);render()});
 $('#payEdit').addEventListener('click',()=>{
   openSheet('<div class="lbl">Pay settings</div><h2>Your pay</h2><form id="pf"><label class="fld"><span>Take-home pay per week ($)</span><input name="inc" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(settings.income)+'"></label>'+
-   '<label class="fld"><span>Payday</span><select name="pd">'+DAYS.map((d,i)=>'<option value="'+i+'"'+(i===+settings.payday?' selected':'')+'>'+d+'day</option>').join('')+'</select></label><button class="btn" type="submit">Save</button></form><button class="btn sec" data-act="close">Cancel</button>');
+   '<label class="fld"><span>Payday</span><select name="pd">'+DAYS.map((d,i)=>'<option value="'+i+'"'+(i===+settings.payday?' selected':'')+'>'+d+'day</option>').join('')+'</select></label><button class="btn" type="submit">Save</button></form>'+
+   (mode==='sheet'?'<div class="div"></div><div class="lbl">Security</div><div class="row"><span class="k">Saved in</span><span class="v g">Your Google Sheet</span></div><div class="bx"><button class="btn sec" data-act="chpw">Change password</button><button class="btn sec" data-act="lock">Lock now</button></div>':
+    (mode==='local'&&!window.claude?'<div class="div"></div><div class="lbl">Sync</div><div class="note">Bills are only saved on this phone.</div><button class="btn sec" data-act="tosheet">Connect a Google Sheet</button>':''))+
+   '<button class="btn sec" data-act="close">Close</button>');
   $('#pf').addEventListener('submit',ev=>{ev.preventDefault();const f=new FormData(ev.target);settings.income=parseFloat(f.get('inc'))||0;settings.payday=+f.get('pd');saveSettings();closeSheet();toast('Saved')});
 });
 let tt;function toast(m){const el=$('#toast');el.textContent=m;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2600)}
@@ -455,8 +539,10 @@ render();
   const timer=setTimeout(()=>{if(mode==='loading'){setLive(false,'Can’t reach data');$('#syncNote').textContent='Your bills can’t be reached yet. Check your connection.'}},10000);
   try{db=c&&c.use?await c.use('db'):null}catch(e){db=null}
   try{dl=c&&c.use?await c.use('downloads'):null}catch(e){dl=null}
-  if(!db){clearTimeout(timer);mode='local';const s=lsGet('bills.data',null);if(s){bills=s.bills||[];paid=s.paid||{};settings={...settings,...(s.settings||{})}}setLive(true,'On this phone');render();
-    if(!c&&'serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});return}
+  if(!db){clearTimeout(timer);
+    if(c){startLocal();return}
+    if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+    startStandalone();return}
   const fail=()=>{clearTimeout(timer);setLive(false,'Offline')};
   db.collection('bills').onSnapshot(s=>{bills=s.docs.map(d=>({...d.data(),id:d.id}));if(!s.metadata.fromCache){clearTimeout(timer);mode='live';setLive(true,'Live')}render()},fail);
   db.collection('paid').onSnapshot(s=>{const p={};for(const d of s.docs)p[d.id]=d.data();paid=p;render()},fail);
