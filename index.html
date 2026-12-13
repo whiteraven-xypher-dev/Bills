@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Bills calendar</title>
+<meta name="claude:search" content="A personal bills calendar and budget dashboard in a dark wall-panel style. You add recurring bills with due dates, see what is due this week and before payday, tick bills off as paid on a month calendar, and see how much to set aside per week for each account. It can send every bill to the phone calendar as repeating events with alerts, so the calendar widget shows upcoming bills. Like a bill tracker, bill reminder app or household budget planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0c0d;--pn:#1e2022;--pn2:#26292c;--ln:#34383c;--ink:#f3f4f4;--mut:#9aa0a5;--grn:#3ef07c;--org:#ffa94d;--red:#ff6b6b;--pill:#575c5a}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Inter Tight",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--grn);outline-offset:2px}
+.lbl{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--mut)}
+.mono{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 24px) calc(env(safe-area-inset-left) + 14px)}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin-bottom:14px}
+header h1{margin:0;font-size:30px;line-height:1.05;font-weight:800}
+header .sub{color:var(--mut);font-size:14px}
+.chip{justify-self:center;background:var(--pn2);border:1px solid var(--ln);border-radius:99px;padding:6px 14px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+.hr{justify-self:end;display:flex;align-items:center;gap:12px}
+.live{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--grn)}
+.live i{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.live.off{color:var(--org)}
+.add{background:var(--grn);color:#08140c;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:800}
+@media(max-width:640px){header{grid-template-columns:1fr auto}.chip{grid-column:1/-1;grid-row:2;justify-self:stretch;max-width:none;text-align:center}}
+</style>
+<div class="wrap">
+<header>
+  <div><h1>Bills</h1><div class="sub" id="today"></div></div>
+  <div class="chip" id="nextChip">Loading your bills…</div>
+  <div class="hr"><span class="live off" id="live"><i></i><span>Connecting</span></span><button class="add" id="addBtn">+ Add</button></div>
+</header>
+
+<style>
+.grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){.grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"wk up cal" "ac mo sy"}#pWeek{grid-area:wk}#pUp{grid-area:up}#pCal{grid-area:cal}#pAcct{grid-area:ac}#pMonth{grid-area:mo}#pSync{grid-area:sy}}
+.pn{background:linear-gradient(180deg,var(--pn2),var(--pn));border:1px solid var(--ln);border-radius:18px;padding:16px;box-shadow:0 1px 0 #ffffff0d inset,0 8px 24px #0006}
+.pn>.lbl{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;min-height:20px}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0}
+.row .k{color:#d6d9db;font-weight:500}
+.row .v{font-weight:800;text-align:right;white-space:nowrap}
+.g{color:var(--grn)}.o{color:var(--org)}.r{color:var(--red)}.m{color:var(--mut)}
+.div{height:1px;background:var(--ln);margin:10px 0}
+</style>
+<main class="grid">
+
+<style>
+.big{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px}
+.big>div{padding:10px 0 12px;border-bottom:1px solid var(--ln)}
+.big .lbl{font-size:11px}
+.big b{display:block;font-size:clamp(28px,6vw,40px);line-height:1.05;font-weight:800;margin:4px 0 2px}
+.big small{color:var(--mut);font-size:13px}
+.alert{margin-top:12px;border-radius:12px;padding:10px 12px;background:#ff6b6b1f;border:1px solid #ff6b6b55;color:#ffd0d0;font-weight:600;font-size:14px}
+.link{background:none;border:0;padding:0;color:var(--grn);font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:32px}
+</style>
+<section class="pn" id="pWeek">
+  <div class="lbl"><span>This week</span><button class="link" id="payEdit">Pay settings</button></div>
+  <div class="big">
+    <div><span class="lbl">Due next 7 days</span><b class="mono o" id="w7"></b><small id="w7n"></small></div>
+    <div><span class="lbl" id="bpLbl">Before payday</span><b class="mono" id="wbp"></b><small id="wbpn"></small></div>
+    <div><span class="lbl">Your bills / week</span><b class="mono" id="wwk"></b><small id="wwkn"></small></div>
+    <div><span class="lbl">Left after bills</span><b class="mono g" id="wleft"></b><small>per week, before food &amp; fuel</small></div>
+  </div>
+  <div id="overdue"></div>
+</section>
+
+<style>
+.list{display:flex;flex-direction:column}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;background:none;border:0;border-bottom:1px solid #ffffff10;padding:9px 2px;text-align:left;width:100%;min-height:52px}
+.it .n{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .d{grid-column:1;font-size:13px;color:var(--mut)}
+.it .a{grid-row:1/3;grid-column:2;text-align:right;font-weight:800}
+.it .a small{display:block;font-size:12px;font-weight:700}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:#ffa94d26;color:var(--org);margin-left:6px;vertical-align:1px}
+.pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.pills button{min-height:44px;border-radius:10px;border:0;background:var(--pill);color:#eef0ee;font-weight:700;font-size:14px;box-shadow:0 2px 0 #0007}
+.pills button[aria-pressed=true]{background:var(--grn);color:#08140c;box-shadow:0 0 14px #3ef07c66}
+.empty{color:var(--mut);padding:18px 0;text-align:center}
+</style>
+<section class="pn" id="pUp">
+  <div class="lbl"><span>Up next</span><span id="upCount"></span></div>
+  <div class="list" id="upList"><div class="empty">Loading…</div></div>
+  <div class="pills" id="filt">
+    <button data-f="all">All</button><button data-f="luke">Mine</button><button data-f="tash">Tash</button><button data-f="unpaid">Unpaid</button>
+  </div>
+</section>
+
+<style>
+.calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.calh strong{font-size:18px;font-weight:800}
+.nav{width:44px;height:44px;border-radius:12px;border:1px solid var(--ln);background:var(--pn2);font-size:20px;font-weight:700}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .h{font-size:12px;color:var(--mut);text-align:center;font-weight:700;padding-bottom:2px}
+.day{aspect-ratio:1/1.05;border-radius:10px;border:0;background:#ffffff08;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:5px 2px;gap:3px;font-weight:600;font-size:14px}
+.day.x{opacity:.3}
+.day.t{outline:2px solid var(--grn);outline-offset:-2px}
+.day.has{background:#ffffff12}
+.dots{display:flex;gap:3px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--org)}
+.dots i.p{background:var(--grn)}.dots i.od{background:var(--red)}
+.day em{font-style:normal;font-size:12px;color:var(--org);font-weight:700;display:none}
+@media(min-width:420px){.day em{display:block}}
+.legend{display:flex;gap:14px;margin-top:10px;font-size:13px;color:var(--mut);flex-wrap:wrap}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+</style>
+<section class="pn" id="pCal">
+  <div class="lbl"><span>Calendar</span><span id="calTot"></span></div>
+  <div class="calh"><button class="nav" id="prev" aria-label="Previous month">‹</button><strong id="calM"></strong><button class="nav" id="next" aria-label="Next month">›</button></div>
+  <div class="cal" id="cal"></div>
+  <div class="legend"><span><i style="background:var(--org)"></i>Due</span><span><i style="background:var(--grn)"></i>Paid</span><span><i style="background:var(--red)"></i>Overdue</span></div>
+</section>
+
+<style>
+.bar{height:6px;border-radius:6px;background:#ffffff12;overflow:hidden;margin:-2px 0 6px}
+.bar i{display:block;height:100%;background:var(--grn);border-radius:6px}
+</style>
+<section class="pn" id="pAcct">
+  <div class="lbl"><span>Set aside per week</span><span>By account</span></div>
+  <div id="acct"></div>
+</section>
+
+<section class="pn" id="pMonth">
+  <div class="lbl"><span id="moLbl">This month</span><span>Bills</span></div>
+  <div id="month"></div>
+</section>
+
+<style>
+.steps{margin:10px 0 0;padding-left:20px;color:#d6d9db;font-size:14px}
+.steps li{margin:4px 0}
+.btn{width:100%;min-height:48px;border-radius:12px;border:0;background:var(--grn);color:#08140c;font-weight:800;font-size:16px;margin-top:12px}
+.btn.sec{background:var(--pill);color:#eef0ee}
+.btn.dan{background:#ff6b6b26;color:var(--red);border:1px solid #ff6b6b66}
+.note{font-size:13px;color:var(--mut);margin-top:8px}
+</style>
+<section class="pn" id="pSync">
+  <div class="lbl"><span>Phone calendar &amp; widget</span><span id="syncLast"></span></div>
+  <div class="row"><span class="k">Bills in calendar</span><span class="v mono" id="syncN"></span></div>
+  <div class="row"><span class="k">Alert</span><span class="v" id="remLbl"></span></div>
+  <div class="pills" id="rem"><button data-r="0">On day</button><button data-r="1">1 day</button><button data-r="2">2 days</button><button data-r="3">3 days</button></div>
+  <button class="btn" id="sendCal">Send bills to my calendar</button>
+  <ol class="steps">
+    <li>Open the file and tap <b>Add All</b> into a calendar called <b>Bills</b>.</li>
+    <li>Long-press your Home Screen → <b>+</b> (iPhone) or <b>Widgets</b> (Android) → add the <b>Calendar</b> widget. Upcoming bills now show on your Home Screen.</li>
+    <li>After big changes, delete the old Bills calendar and send again.</li>
+  </ol>
+  <div class="note" id="syncNote"></div>
+</section>
+</main>
+</div>
+
+<style>
+.scrim{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:20;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.scrim.on{display:flex}
+.sheet{width:100%;max-width:560px;max-height:90vh;overflow:auto;background:#1b1d1f;border:1px solid var(--ln);border-bottom:0;border-radius:20px 20px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 18px)}
+@media(min-width:700px){.scrim{align-items:center}.sheet{border-radius:20px;border-bottom:1px solid var(--ln)}}
+.sheet h2{margin:0 0 4px;font-size:26px;line-height:1.1;font-weight:800}
+.sheet .amt{font-size:40px;font-weight:800;line-height:1.1;margin:6px 0}
+.fld{display:block;margin-top:12px}
+.fld span{display:block;font-size:13px;color:var(--mut);font-weight:600;margin-bottom:4px}
+.fld input,.fld select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--ln);background:#121314;padding:0 12px;font-size:16px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bx{display:flex;gap:10px}.bx .btn{flex:1}
+.warn{margin-top:10px;border-radius:12px;padding:10px 12px;background:#ffa94d1c;border:1px solid #ffa94d55;color:#ffdcb8;font-size:14px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%) translateY(120px);background:#2c3033;border:1px solid var(--ln);border-radius:12px;padding:12px 16px;font-weight:600;z-index:30;transition:transform .25s;max-width:92vw}
+.toast.on{transform:translateX(-50%) translateY(0)}
+</style>
+<div class="scrim" id="scrim"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=(n,dp)=>{const d=dp??(Math.abs(n%1)>0.001?2:0);return (n<0?'-$':'$')+Math.abs(n).toLocaleString('en-AU',{minimumFractionDigits:d,maximumFractionDigits:d})};
+const FREQ={w:'Weekly',f:'Fortnightly',m:'Monthly',q:'Quarterly',y:'Yearly',o:'One-off'};
+const PER_WK={w:1,f:.5,m:12/52,q:4/52,y:1/52,o:0};
+const ACCTS=['Primary','Cars','Bills','Home','Tash'];
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parse=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const addM=(b,n)=>{const y=b.getFullYear(),m=b.getMonth()+n,last=new Date(y,m+1,0).getDate();return new Date(y,m,Math.min(b.getDate(),last))};
+const dayDiff=(a,b)=>Math.round((b-a)/864e5);
+const short=d=>DAYS[d.getDay()]+' '+d.getDate()+' '+MONTHS[d.getMonth()].slice(0,3);
+const lsGet=(k,f)=>{try{const v=localStorage.getItem(k);return v==null?f:JSON.parse(v)}catch(e){return f}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+
+let bills=[],paid={},settings={income:1423.92,payday:2,remind:2,lastSync:''},db=null,dl=null,mode='loading';
+let filter=lsGet('bills.filter','all'),showAll=false;
+let view=(()=>{const t=today();return new Date(t.getFullYear(),t.getMonth(),1)})();
+
+function occ(b,from,to){
+  const s=parse(b.start),out=[];
+  if(b.freq==='o'){if(s>=from&&s<=to)out.push(s);return out}
+  if(b.freq==='w'||b.freq==='f'){
+    const st=b.freq==='w'?7:14;let k=from>s?Math.ceil(dayDiff(s,from)/st):0;
+    for(let d=addD(s,k*st);d<=to;d=addD(d,st))out.push(d);return out}
+  const st={m:1,q:3,y:12}[b.freq]||1;
+  let k=from>s?Math.max(0,Math.floor(((from.getFullYear()-s.getFullYear())*12+from.getMonth()-s.getMonth())/st)-1):0;
+  for(let i=k;i<k+400;i++){const d=addM(s,i*st);if(d>to)break;if(d>=from)out.push(d)}
+  return out}
+function events(from,to){
+  const out=[];
+  for(const b of bills)for(const d of occ(b,from,to)){const key=b.id+'_'+iso(d);out.push({b,d,key,paid:!!paid[key]})}
+  return out.sort((a,c)=>a.d-c.d||c.b.amt-a.b.amt)}
+const pass=e=>filter==='luke'?e.b.who!=='Tash':filter==='tash'?e.b.who==='Tash':filter==='unpaid'?!e.paid:true;
+const sum=a=>a.reduce((s,e)=>s+(+e.b.amt||0),0);
+function nextPayday(){const t=today();let d=addD(t,1);while(d.getDay()!==(+settings.payday))d=addD(d,1);return d}
+function overdueList(){const t=today();return events(addD(t,-60),addD(t,-1)).filter(e=>!e.paid&&parse(e.b.start)<=e.d)}
+
+function render(){
+  const t=today();
+  $('#today').textContent=DAYS[t.getDay()]+'day '+t.getDate()+' '+MONTHS[t.getMonth()];
+  renderWeek();renderUp();renderCal();renderMonth();renderAcct();renderSync();
+  const nx=events(t,addD(t,60)).filter(e=>!e.paid)[0];
+  $('#nextChip').textContent=mode==='loading'&&!bills.length?'Loading your bills…':nx?('Next: '+nx.b.name+' '+money(+nx.b.amt)+' · '+(dayDiff(t,nx.d)===0?'today':short(nx.d))):'No bills due';
+}
+function renderWeek(){
+  const t=today(),pd=nextPayday();
+  const n7=events(t,addD(t,6)).filter(e=>!e.paid&&pass(e));
+  $('#w7').textContent=money(sum(n7),0);$('#w7n').textContent=n7.length+' bill'+(n7.length===1?'':'s');
+  const bp=events(t,addD(pd,-1)).filter(e=>!e.paid&&e.b.who!=='Tash');
+  $('#bpLbl').textContent='Before payday · '+DAYS[pd.getDay()]+' '+pd.getDate();
+  $('#wbp').textContent=money(sum(bp),0);$('#wbpn').textContent=bp.length?bp.map(e=>e.b.name).slice(0,2).join(', ')+(bp.length>2?' +'+(bp.length-2):''):'Nothing due';
+  const wk=bills.filter(b=>b.who!=='Tash').reduce((s,b)=>s+(+b.amt||0)*(PER_WK[b.freq]||0),0);
+  $('#wwk').textContent=money(wk,0);$('#wwkn').textContent='of '+money(+settings.income||0,2)+' pay';
+  const left=(+settings.income||0)-wk,el=$('#wleft');el.textContent=money(left,0);el.className='mono '+(left>=0?'g':'r');
+  const od=overdueList();
+  $('#overdue').innerHTML=od.length?'<div class="alert">'+od.length+' overdue · '+esc(money(sum(od),0))+' — '+esc(od.map(e=>e.b.name).slice(0,3).join(', '))+'</div>':'';
+}
+function itemHTML(e,t){
+  const dd=dayDiff(t,e.d),when=dd<0?(-dd)+'d overdue':dd===0?'Today':dd===1?'Tomorrow':'in '+dd+' days';
+  const cls=e.paid?'g':dd<0?'r':dd<=3?'o':'';
+  return '<button class="it" data-b="'+esc(e.b.id)+'" data-d="'+iso(e.d)+'"><span class="n">'+esc(e.b.name)+(e.b.chk?'<span class="tag">Confirm</span>':'')+'</span><span class="d">'+short(e.d)+' · '+esc(e.b.acct||'')+(e.b.who==='Tash'?' · Tash':'')+'</span><span class="a mono '+(e.paid?'g':'')+'">'+esc(money(+e.b.amt))+'<small class="'+cls+'">'+(e.paid?'Paid ✓':when)+'</small></span></button>'}
+function renderUp(){
+  const t=today();
+  let list=[...overdueList(),...events(t,addD(t,35))].filter(pass);
+  const lim=showAll?60:8,more=list.length>lim;
+  $('#upCount').textContent=list.length?'Next 5 weeks':'';
+  $('#upList').innerHTML=list.length?list.slice(0,lim).map(e=>itemHTML(e,t)).join('')+(more||showAll?'<button class="link" id="more" style="margin-top:8px">'+(showAll?'Show less':'Show all '+list.length)+'</button>':''):'<div class="empty">'+(mode==='loading'?'Loading…':'No bills here. Tap + Add to start.')+'</div>';
+  document.querySelectorAll('#filt button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===filter));
+}
+function renderCal(){
+  const t=today(),y=view.getFullYear(),m=view.getMonth();
+  $('#calM').textContent=MONTHS[m]+' '+y;
+  const first=new Date(y,m,1),start=addD(first,-((first.getDay()+6)%7)),end=addD(start,41);
+  const ev=events(start,end).filter(pass),by={};
+  for(const e of ev)(by[iso(e.d)]=by[iso(e.d)]||[]).push(e);
+  let h=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>'<div class="h">'+d[0]+'</div>').join('');
+  for(let d=start;d<=end;d=addD(d,1)){
+    const k=iso(d),es=by[k]||[];
+    const dots=es.slice(0,4).map(e=>'<i class="'+(e.paid?'p':d<t?'od':'')+'"></i>').join('');
+    const due=sum(es.filter(e=>!e.paid));
+    h+='<button class="day'+(d.getMonth()!==m?' x':'')+(+d===+t?' t':'')+(es.length?' has':'')+'" data-day="'+k+'" aria-label="'+short(d)+(es.length?', '+es.length+' bills':'')+'">'+d.getDate()+'<span class="dots">'+dots+'</span>'+(due?'<em class="mono">'+esc(due>=1000?'$'+(Math.round(due/100)/10)+'k':money(due,0))+'</em>':'')+'</button>';
+  }
+  $('#cal').innerHTML=h;
+  const me=ev.filter(e=>e.d.getMonth()===m);
+  $('#calTot').textContent=money(sum(me),0)+' this month';
+}
+function renderMonth(){
+  const t=today(),y=view.getFullYear(),m=view.getMonth();
+  const ev=events(new Date(y,m,1),new Date(y,m+1,0)).filter(pass);
+  const pd=ev.filter(e=>e.paid),up=ev.filter(e=>!e.paid);
+  const big=[...ev].sort((a,c)=>c.b.amt-a.b.amt)[0];
+  const od=up.filter(e=>e.d<t);
+  $('#moLbl').textContent=MONTHS[m];
+  const pct=ev.length?Math.round(pd.length/ev.length*100):0;
+  $('#month').innerHTML=
+   '<div class="row"><span class="k">Total due</span><span class="v mono o">'+esc(money(sum(ev),2))+'</span></div>'+
+   '<div class="row"><span class="k">Paid</span><span class="v mono g">'+esc(money(sum(pd),2))+'</span></div>'+
+   '<div class="row"><span class="k">Still to pay</span><span class="v mono">'+esc(money(sum(up),2))+'</span></div>'+
+   '<div class="row"><span class="k">Overdue</span><span class="v mono '+(od.length?'r':'m')+'">'+(od.length?esc(money(sum(od),2)):'None')+'</span></div>'+
+   '<div class="div"></div>'+
+   '<div class="row"><span class="k">Bills ticked off</span><span class="v mono g">'+pct+'%</span></div>'+
+   '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
+   '<div class="row"><span class="k">Number of bills</span><span class="v mono">'+ev.length+'</span></div>'+
+   '<div class="row"><span class="k">Biggest</span><span class="v">'+(big?esc(big.b.name)+' · '+esc(money(+big.b.amt)):'—')+'</span></div>';
+}
+function renderAcct(){
+  const tot={};for(const a of ACCTS)tot[a]=0;
+  for(const b of bills){const a=ACCTS.includes(b.acct)?b.acct:'Primary';tot[a]+=(+b.amt||0)*(PER_WK[b.freq]||0)}
+  const all=Object.values(tot).reduce((s,v)=>s+v,0)||1;
+  $('#acct').innerHTML=ACCTS.map(a=>'<div class="row"><span class="k">'+a+(a==='Tash'?' (her bills)':'')+'</span><span class="v mono">'+esc(money(tot[a],2))+'</span></div><div class="bar"><i style="width:'+Math.round(tot[a]/all*100)+'%"></i></div>').join('')+
+   '<div class="div"></div><div class="row"><span class="k">Your total per week</span><span class="v mono g">'+esc(money(all-tot.Tash,2))+'</span></div>';
+}
+function renderSync(){
+  $('#syncN').textContent=bills.length+' repeating';
+  const r=+settings.remind;
+  $('#remLbl').textContent=r===0?'9am on the day':r===1?'9am the day before':'9am, '+r+' days before';
+  document.querySelectorAll('#rem button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===r));
+  $('#syncLast').textContent=settings.lastSync?'Sent '+short(parse(settings.lastSync)):'Not sent yet';
+  $('#sendCal').disabled=!bills.length;
+}
+
+/* ---- sheets ---- */
+const scrim=$('#scrim'),sheet=$('#sheet');
+function openSheet(h){sheet.innerHTML=h;scrim.classList.add('on');const f=sheet.querySelector('input,button');if(f)f.focus({preventScroll:true})}
+function closeSheet(){scrim.classList.remove('on');sheet.innerHTML=''}
+scrim.addEventListener('click',e=>{if(e.target===scrim)closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+const byId=id=>bills.find(b=>b.id===id);
+
+function openBill(id,d){
+  const b=byId(id);if(!b)return;const key=b.id+'_'+d,isP=!!paid[key],t=today(),dd=parse(d);
+  const nxt=occ(b,addD(dd,1),addD(dd,800))[0];
+  openSheet('<div class="lbl">'+esc(FREQ[b.freq])+' · '+esc(b.acct)+' · '+(b.who==='Tash'?'Tash pays':'You pay')+'</div><h2>'+esc(b.name)+'</h2>'+
+   '<div class="amt mono '+(isP?'g':'o')+'">'+esc(money(+b.amt,2))+'</div>'+
+   '<div class="row"><span class="k">Due</span><span class="v">'+short(dd)+(dd<t&&!isP?' · <span class="r">overdue</span>':'')+'</span></div>'+
+   '<div class="row"><span class="k">After that</span><span class="v">'+(nxt?short(nxt):'—')+'</span></div>'+
+   '<div class="row"><span class="k">Status</span><span class="v '+(isP?'g':'')+'">'+(isP?'Paid ✓ '+(paid[key].at?short(parse(paid[key].at)):''):'Not paid')+'</span></div>'+
+   (b.note?'<div class="row"><span class="k">Note</span><span class="v" style="white-space:normal">'+esc(b.note)+'</span></div>':'')+
+   (b.chk?'<div class="warn">The date and amount are my best guess from your budget. Tap Edit to set the real ones.</div>':'')+
+   '<button class="btn '+(isP?'sec':'')+'" data-act="toggle" data-b="'+esc(b.id)+'" data-d="'+d+'">'+(isP?'Mark as not paid':'Mark as paid')+'</button>'+
+   '<div class="bx"><button class="btn sec" data-act="edit" data-b="'+esc(b.id)+'">Edit</button><button class="btn sec" data-act="close">Close</button></div>');
+}
+function openDay(k){
+  const d=parse(k),t=today(),es=events(d,d).filter(pass);
+  openSheet('<div class="lbl">'+DAYS[d.getDay()]+'day</div><h2>'+d.getDate()+' '+MONTHS[d.getMonth()]+'</h2>'+
+   '<div class="list" style="margin-top:8px">'+(es.length?es.map(e=>itemHTML(e,t)).join(''):'<div class="empty">No bills this day.</div>')+'</div>'+
+   '<button class="btn" data-act="new" data-d="'+k+'">+ Add a bill on this day</button><button class="btn sec" data-act="close">Close</button>');
+}
+function openEdit(id,d){
+  const b=id?byId(id):{name:'',amt:'',freq:'m',start:d||iso(today()),acct:'Primary',who:'Luke',note:''};
+  const opt=(o,v)=>Object.entries(o).map(([k,l])=>'<option value="'+esc(k)+'"'+(k===v?' selected':'')+'>'+esc(l)+'</option>').join('');
+  const nextDue=id?(occ(b,today(),addD(today(),800))[0]||parse(b.start)):parse(b.start);
+  openSheet('<div class="lbl">'+(id?'Edit bill':'New bill')+'</div><h2>'+(id?esc(b.name):'Add a bill')+'</h2>'+
+   '<form id="ef"><label class="fld"><span>Name</span><input name="name" required maxlength="40" value="'+esc(b.name)+'" placeholder="e.g. AGL electricity"></label>'+
+   '<div class="two"><label class="fld"><span>Amount ($)</span><input name="amt" type="number" inputmode="decimal" step="0.01" min="0" required value="'+esc(b.amt)+'"></label>'+
+   '<label class="fld"><span>How often</span><select name="freq">'+opt(FREQ,b.freq)+'</select></label></div>'+
+   '<label class="fld"><span>Next due date</span><input name="start" type="date" required value="'+iso(nextDue)+'"></label>'+
+   '<div class="two"><label class="fld"><span>Paid from</span><select name="acct">'+opt(Object.fromEntries(ACCTS.map(a=>[a,a])),b.acct)+'</select></label>'+
+   '<label class="fld"><span>Who pays</span><select name="who">'+opt({Luke:'Me',Tash:'Tash'},b.who)+'</select></label></div>'+
+   '<label class="fld"><span>Note (optional)</span><input name="note" maxlength="80" value="'+esc(b.note||'')+'" placeholder="e.g. BPAY ref, direct debit"></label>'+
+   '<button class="btn" type="submit">Save bill</button></form>'+
+   '<div class="bx"><button class="btn sec" data-act="close">Cancel</button>'+(id?'<button class="btn dan" data-act="del" data-b="'+esc(id)+'">Delete</button>':'')+'</div>');
+  $('#ef').addEventListener('submit',ev=>{ev.preventDefault();const f=new FormData(ev.target);
+    const nb={id:id||('b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),name:String(f.get('name')).trim(),amt:Math.round(parseFloat(f.get('amt'))*100)/100||0,freq:f.get('freq'),start:f.get('start'),acct:f.get('acct'),who:f.get('who'),note:String(f.get('note')||'').trim(),chk:false};
+    saveBill(nb);closeSheet();toast(id?'Bill updated':'Bill added')});
+}
+let delArm='';
+sheet.addEventListener('click',e=>{
+  const it=e.target.closest('.it');if(it){openBill(it.dataset.b,it.dataset.d);return}
+  const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;
+  if(act==='close')closeSheet();
+  else if(act==='edit')openEdit(a.dataset.b);
+  else if(act==='new')openEdit(null,a.dataset.d);
+  else if(act==='toggle'){togglePaid(a.dataset.b,a.dataset.d);openBill(a.dataset.b,a.dataset.d)}
+  else if(act==='del'){if(delArm!==a.dataset.b){delArm=a.dataset.b;a.textContent='Tap again to delete';return}delArm='';delBill(a.dataset.b);closeSheet();toast('Bill deleted')}
+});
+
+/* ---- data ---- */
+function lsSave(){lsSet('bills.data',{bills,paid,settings})}
+async function write(fn,msg){if(!db){lsSave();return}try{await fn()}catch(e){toast(e&&e.code==='quota_exceeded'?'Storage is full':msg||'Could not save — check your connection')}}
+function saveBill(b){const i=bills.findIndex(x=>x.id===b.id);if(i<0)bills.push(b);else bills[i]=b;render();write(()=>db.doc('bills/'+b.id).set(b))}
+function delBill(id){bills=bills.filter(b=>b.id!==id);render();write(()=>db.doc('bills/'+id).delete())}
+function togglePaid(id,d){const key=id+'_'+d,b=byId(id);
+  if(paid[key]){delete paid[key];render();write(()=>db.doc('paid/'+key).delete())}
+  else{const p={bill:id,date:d,at:iso(today()),amt:b?+b.amt:0};paid[key]=p;render();write(()=>db.doc('paid/'+key).set(p))}}
+function saveSettings(){render();write(()=>db.doc('meta/settings').set({...settings}))}
+
+/* ---- calendar file ---- */
+function icsText(s){return String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n')}
+function buildICS(){
+  const t=today(),stamp=new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z',ymd=d=>iso(d).replace(/-/g,'');
+  const r=+settings.remind,trig=r===0?'PT9H':r===1?'-PT15H':'-P'+(r-1)+'DT15H';
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Bills calendar//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Bills','X-WR-TIMEZONE:Australia/Brisbane'];
+  let n=0;
+  for(const b of bills){
+    const first=occ(b,t,addD(t,800))[0];if(!first)continue;
+    let rr={w:'FREQ=WEEKLY',f:'FREQ=WEEKLY;INTERVAL=2',m:'FREQ=MONTHLY',q:'FREQ=MONTHLY;INTERVAL=3',y:'FREQ=YEARLY'}[b.freq];
+    if(rr&&(b.freq==='m'||b.freq==='q')&&first.getDate()>28)rr+=';BYMONTHDAY=-1';
+    L.push('BEGIN:VEVENT','UID:'+b.id+'@bills-calendar','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+ymd(first),'DTEND;VALUE=DATE:'+ymd(addD(first,1)),
+      'SUMMARY:'+icsText(b.name+' '+money(+b.amt)),'DESCRIPTION:'+icsText(FREQ[b.freq]+' · from '+b.acct+(b.who==='Tash'?' · Tash pays':'')+(b.note?' · '+b.note:'')),'TRANSP:TRANSPARENT');
+    if(rr)L.push('RRULE:'+rr);
+    L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsText(b.name+' due '+money(+b.amt)),'TRIGGER:'+trig,'END:VALARM','END:VEVENT');n++}
+  L.push('END:VCALENDAR');return L.join('\r\n')}
+$('#sendCal').addEventListener('click',async()=>{
+  if(!dl){toast('Open this in the Claude app or a browser to send');return}
+  try{await dl.save({filename:'Bills.ics',data:buildICS()});settings.lastSync=iso(today());saveSettings();toast('Open Bills.ics and tap Add All')}
+  catch(e){const c=e&&e.code;toast(c==='declined'?'Cancelled':c==='host_unavailable'?'Open this page in Safari or Chrome to send':c==='rate_limited'?'One moment, then try again':'Could not create the file')}
+});
+
+/* ---- controls ---- */
+document.addEventListener('click',e=>{
+  if(sheet.contains(e.target))return;
+  const it=e.target.closest('.it');if(it){openBill(it.dataset.b,it.dataset.d);return}
+  const dy=e.target.closest('.day');if(dy){openDay(dy.dataset.day);return}
+  const f=e.target.closest('#filt button');if(f){filter=f.dataset.f;lsSet('bills.filter',filter);render();return}
+  const r=e.target.closest('#rem button');if(r){settings.remind=+r.dataset.r;saveSettings();return}
+  if(e.target.closest('#more')){showAll=!showAll;renderUp()}
+});
+$('#addBtn').addEventListener('click',()=>openEdit(null));
+$('#prev').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);render()});
+$('#next').addEventListener('click',()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);render()});
+$('#payEdit').addEventListener('click',()=>{
+  openSheet('<div class="lbl">Pay settings</div><h2>Your pay</h2><form id="pf"><label class="fld"><span>Take-home pay per week ($)</span><input name="inc" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(settings.income)+'"></label>'+
+   '<label class="fld"><span>Payday</span><select name="pd">'+DAYS.map((d,i)=>'<option value="'+i+'"'+(i===+settings.payday?' selected':'')+'>'+d+'day</option>').join('')+'</select></label><button class="btn" type="submit">Save</button></form><button class="btn sec" data-act="close">Cancel</button>');
+  $('#pf').addEventListener('submit',ev=>{ev.preventDefault();const f=new FormData(ev.target);settings.income=parseFloat(f.get('inc'))||0;settings.payday=+f.get('pd');saveSettings();closeSheet();toast('Saved')});
+});
+let tt;function toast(m){const el=$('#toast');el.textContent=m;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2600)}
+function setLive(ok,txt){const l=$('#live');l.className='live'+(ok?'':' off');l.lastElementChild.textContent=txt}
+
+render();
+
+(async()=>{
+  const c=window.claude;
+  const timer=setTimeout(()=>{if(mode==='loading'){setLive(false,'Can’t reach data');$('#syncNote').textContent='Your bills can’t be reached yet. Check your connection.'}},10000);
+  try{db=c&&c.use?await c.use('db'):null}catch(e){db=null}
+  try{dl=c&&c.use?await c.use('downloads'):null}catch(e){dl=null}
+  if(!dl)$('#syncNote').textContent='To send to your calendar, open this page in the Claude app or a browser.';
+  if(!db){clearTimeout(timer);mode='local';const s=lsGet('bills.data',null);if(s){bills=s.bills||[];paid=s.paid||{};settings={...settings,...(s.settings||{})}}setLive(false,'This device');render();return}
+  const fail=()=>{clearTimeout(timer);setLive(false,'Offline')};
+  db.collection('bills').onSnapshot(s=>{bills=s.docs.map(d=>({...d.data(),id:d.id}));if(!s.metadata.fromCache){clearTimeout(timer);mode='live';setLive(true,'Live')}render()},fail);
+  db.collection('paid').onSnapshot(s=>{const p={};for(const d of s.docs)p[d.id]=d.data();paid=p;render()},fail);
+  db.doc('meta/settings').onSnapshot(s=>{if(s.exists)settings={...settings,...s.data()};render()},fail);
+})();
+}
+</script>
+</body>
+</html>
