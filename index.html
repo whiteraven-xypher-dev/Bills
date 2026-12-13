@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#0b0c0d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bills">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Bills calendar</title>
 <meta name="claude:search" content="A personal bills calendar and budget dashboard in a dark wall-panel style. You add recurring bills with due dates, see what is due this week and before payday, tick bills off as paid on a month calendar, and see how much to set aside per week for each account. It can send every bill to the phone calendar as repeating events with alerts, so the calendar widget shows upcoming bills. Like a bill tracker, bill reminder app or household budget planner.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -159,6 +162,10 @@ header .sub{color:var(--mut);font-size:14px}
     <li>After big changes, delete the old Bills calendar and send again.</li>
   </ol>
   <div class="note" id="syncNote"></div>
+  <div class="div"></div>
+  <div class="lbl" style="margin-bottom:0">Backup</div>
+  <div class="bx"><button class="btn sec" id="expBtn">Export backup</button><label class="btn sec" style="display:flex;align-items:center;justify-content:center">Import backup<input type="file" id="impFile" accept=".json,application/json" hidden></label></div>
+  <div class="note">Moves your bills between the Claude page and your own app, or keeps a safe copy.</div>
 </section>
 </main>
 </div>
@@ -254,7 +261,7 @@ function renderUp(){
   let list=[...overdueList(),...events(t,addD(t,35))].filter(pass);
   const lim=showAll?60:8,more=list.length>lim;
   $('#upCount').textContent=list.length?'Next 5 weeks':'';
-  $('#upList').innerHTML=list.length?list.slice(0,lim).map(e=>itemHTML(e,t)).join('')+(more||showAll?'<button class="link" id="more" style="margin-top:8px">'+(showAll?'Show less':'Show all '+list.length)+'</button>':''):'<div class="empty">'+(mode==='loading'?'Loading…':'No bills here. Tap + Add to start.')+'</div>';
+  $('#upList').innerHTML=list.length?list.slice(0,lim).map(e=>itemHTML(e,t)).join('')+(more||showAll?'<button class="link" id="more" style="margin-top:8px">'+(showAll?'Show less':'Show all '+list.length)+'</button>':''):'<div class="empty">'+(mode==='loading'?'Loading…':(mode==='local'&&!bills.length?'No bills yet. Import your backup below, or tap + Add.':'No bills here. Tap + Add to start.'))+'</div>';
   document.querySelectorAll('#filt button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===filter));
 }
 function renderCal(){
@@ -391,9 +398,33 @@ function buildICS(){
     if(rr)L.push('RRULE:'+rr);
     L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsText(b.name+' due '+money(+b.amt)),'TRIGGER:'+trig,'END:VALARM','END:VEVENT');n++}
   L.push('END:VCALENDAR');return L.join('\r\n')}
+async function saveFile(name,data,mime){
+  if(dl){await dl.save({filename:name,data});return}
+  const u=URL.createObjectURL(new Blob([data],{type:mime})),a=document.createElement('a');
+  a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+$('#expBtn').addEventListener('click',async()=>{
+  try{await saveFile('Bills-backup-'+iso(today())+'.json',JSON.stringify({app:'bills',v:1,bills,paid,settings},null,1),'application/json');toast('Backup saved')}
+  catch(e){toast(e&&e.code==='declined'?'Cancelled':'Could not save the backup')}
+});
+$('#impFile').addEventListener('change',async ev=>{
+  const f=ev.target.files[0];ev.target.value='';if(!f)return;
+  let d;try{d=JSON.parse(await f.text())}catch(e){toast('That file isn’t a Bills backup');return}
+  const ok=d&&Array.isArray(d.bills)&&d.bills.every(b=>b&&typeof b.id==='string'&&/^[\w.~:@+-]{1,60}$/.test(b.id)&&b.name&&FREQ[b.freq]&&/^\d{4}-\d\d-\d\d$/.test(b.start));
+  if(!ok){toast('That file isn’t a Bills backup');return}
+  const nb=d.bills.map(b=>({id:b.id,name:String(b.name).slice(0,40),amt:+b.amt||0,freq:b.freq,start:b.start,acct:ACCTS.includes(b.acct)?b.acct:'Primary',who:b.who==='Tash'?'Tash':'Luke',note:String(b.note||'').slice(0,80),chk:!!b.chk}));
+  const np={};for(const[k,v]of Object.entries(d.paid||{}))if(/^[\w.~:@+-]{1,90}$/.test(k)&&v&&v.date)np[k]={bill:String(v.bill),date:String(v.date),at:String(v.at||''),amt:+v.amt||0};
+  const old=bills.map(b=>b.id);
+  bills=nb;paid={...paid,...np};if(d.settings)settings={...settings,income:+d.settings.income||settings.income,payday:+d.settings.payday||settings.payday,remind:+d.settings.remind||0};
+  render();toast('Importing '+nb.length+' bills…');
+  if(!db){lsSave();toast('Imported '+nb.length+' bills');return}
+  try{for(const b of nb)await db.doc('bills/'+b.id).set(b);
+    for(const id of old)if(!nb.some(b=>b.id===id))await db.doc('bills/'+id).delete();
+    for(const[k,v]of Object.entries(np))await db.doc('paid/'+k).set(v);
+    await db.doc('meta/settings').set({...settings});toast('Imported '+nb.length+' bills')}
+  catch(e){toast('Import stopped part way — try again')}
+});
 $('#sendCal').addEventListener('click',async()=>{
-  if(!dl){toast('Open this in the Claude app or a browser to send');return}
-  try{await dl.save({filename:'Bills.ics',data:buildICS()});settings.lastSync=iso(today());saveSettings();toast('Open Bills.ics and tap Add All')}
+  try{await saveFile('Bills.ics',buildICS(),'text/calendar');settings.lastSync=iso(today());saveSettings();toast('Open Bills.ics and tap Add All')}
   catch(e){const c=e&&e.code;toast(c==='declined'?'Cancelled':c==='host_unavailable'?'Open this page in Safari or Chrome to send':c==='rate_limited'?'One moment, then try again':'Could not create the file')}
 });
 
@@ -424,8 +455,8 @@ render();
   const timer=setTimeout(()=>{if(mode==='loading'){setLive(false,'Can’t reach data');$('#syncNote').textContent='Your bills can’t be reached yet. Check your connection.'}},10000);
   try{db=c&&c.use?await c.use('db'):null}catch(e){db=null}
   try{dl=c&&c.use?await c.use('downloads'):null}catch(e){dl=null}
-  if(!dl)$('#syncNote').textContent='To send to your calendar, open this page in the Claude app or a browser.';
-  if(!db){clearTimeout(timer);mode='local';const s=lsGet('bills.data',null);if(s){bills=s.bills||[];paid=s.paid||{};settings={...settings,...(s.settings||{})}}setLive(false,'This device');render();return}
+  if(!db){clearTimeout(timer);mode='local';const s=lsGet('bills.data',null);if(s){bills=s.bills||[];paid=s.paid||{};settings={...settings,...(s.settings||{})}}setLive(true,'On this phone');render();
+    if(!c&&'serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});return}
   const fail=()=>{clearTimeout(timer);setLive(false,'Offline')};
   db.collection('bills').onSnapshot(s=>{bills=s.docs.map(d=>({...d.data(),id:d.id}));if(!s.metadata.fromCache){clearTimeout(timer);mode='live';setLive(true,'Live')}render()},fail);
   db.collection('paid').onSnapshot(s=>{const p={};for(const d of s.docs)p[d.id]=d.data();paid=p;render()},fail);
