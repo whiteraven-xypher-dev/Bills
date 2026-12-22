@@ -1,30 +1,24 @@
 # Bills
 
-Luke's bills calendar — a dark dashboard that shows what's due this week, before payday, and by account, with a month calendar, paid tick-offs, and calendar alerts.
+A bills calendar and budget app that runs from a phone's Home Screen. Every bill, name, amount and reference lives in a private Google Sheet, never in this repo.
 
-## Live app
-Once GitHub Pages is on: `https://whiteraven-xypher-dev.github.io/Bills/`
+**Open it:** https://whiteraven-xypher-dev.github.io/Bills/
 
-## Install on your phone
-- **iPhone:** open the link in Safari → Share → **Add to Home Screen**.
-- **Android:** open it in Chrome → ⋮ → **Install app** / **Add to Home screen**.
+## Install
+- **iPhone:** open the link in Safari, tap Share, then **Add to Home Screen**.
+- **Android:** open it in Chrome, tap the menu, then **Install app**.
 
-## Move your bills in
-1. In the Claude version of the app, scroll to **Backup** → **Export backup**.
-2. In this app, **Backup** → **Import backup** and pick that file.
+## Connect the Google Sheet
+1. In the Sheet, open **Extensions > Apps Script** and paste in `Code.gs`.
+2. Run `setup` once to make the tabs.
+3. **Deploy > New deployment > Web app**, run as yourself, access set to Anyone.
+4. Paste the link ending in `/exec` into the app and create a password.
 
-## Sync with Google Sheets (password protected)
-Your bills live in a private Google Sheet in your own Google account. The app talks to it through an Apps Script web app and needs your app password to unlock.
-Nothing personal is stored in this repo — the sheet link and your session are kept only on each device.
-Setup steps are in the chat with Claude (Code.gs is not in this repo because it holds your starter bills).
-
-## Home Screen widget
-Tap **Send bills to my calendar**, open `Bills.ics`, **Add All** to a calendar called *Bills*, then add the Calendar widget to your Home Screen.
+Every request needs the password or a signed-in session. Passwords are stored hashed, five wrong tries lock sign-in for 15 minutes, and sessions last 30 days.
 
 ## Files
 | File | What it does |
 |---|---|
 | `index.html` | The whole app |
-| `manifest.webmanifest` | App name, icon, full-screen mode |
-| `sw.js` | Lets it open offline |
-| `*.png` | App icons |
+| `Code.gs` | The Google Sheet back end (no personal data) |
+| `manifest.webmanifest`, `sw.js`, `*.png` | Name, icons and offline support |
