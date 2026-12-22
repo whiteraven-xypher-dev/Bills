@@ -522,9 +522,18 @@ async function call(action,data){
   return j}
 async function load(){
   if(loadingNow||!token)return;loadingNow=true;
-  try{const j=await call('getAll');bills=j.bills||[];paid=j.paid||{};settings={...settings,...(j.settings||{})};mode='sheet';await useMail(j);cacheSave();setLive(true,'Synced');render()}
-  catch(e){if(!(e&&e.error==='auth'))setLive(false,'Offline')}
+  try{const j=await call('getAll');bills=j.bills||[];paid=j.paid||{};settings={...settings,...(j.settings||{})};mode='sheet';await useMail(j);cacheSave();setLive(true,'Synced');render();openLinked(true)}
+  catch(e){if(!(e&&e.error==='auth')){setLive(false,'Offline');openLinked(true)}}
   finally{loadingNow=false}}
+/* A link from the widget, #b=2027-01-15_39754 (day and cents), opens that bill. It waits until the app is unlocked. */
+function openLinked(last){
+  const m=location.hash.match(/^#b=(\d{4}-\d\d-\d\d)_(\d{1,9})$/);if(!m||mode==='loading'||!$('#gate').hidden)return;
+  const d=parse(m[1]),es=events(d,d),hit=es.filter(e=>Math.round(+e.b.amt*100)===+m[2]);
+  if(!hit.length&&!last)return;
+  history.replaceState(null,'',location.pathname+location.search);
+  view=new Date(d.getFullYear(),d.getMonth(),1);render();
+  if(hit.length===1)openBill(hit[0].b.id,m[1]);else if(!hit.length&&es.length===1)openBill(es[0].b.id,m[1]);else openDay(m[1])}
+addEventListener('hashchange',()=>{openLinked(mode==='local');if(mode==='sheet')load()});
 function startLocal(){mode='local';const s=lsGet('bills.data',null);if(s){bills=s.bills||[];paid=s.paid||{};settings={...settings,...(s.settings||{})}}setLive(true,'On this phone');render()}
 function startStandalone(){
   if(lsGet('bills.mode','')==='local')return startLocal();
