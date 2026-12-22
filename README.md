@@ -12,7 +12,7 @@ A bills calendar and budget app that runs from a phone's Home Screen. Every bill
 1. In the Sheet, open **Extensions > Apps Script** and paste in `Code.gs`.
 2. Run `setup` once to make the tabs.
 3. **Deploy > New deployment > Web app**, run as yourself, access set to Anyone.
-4. Paste the link ending in `/exec` into the app and create a password.
+4. Paste the link ending in `/exec` into the app and create a password. After that, **More > Copy my set-up link** gives a private link that sets up another device without pasting.
 
 Every request needs the password or a signed-in session. Passwords are stored hashed, five wrong tries lock sign-in for 15 minutes, and sessions last 30 days.
 

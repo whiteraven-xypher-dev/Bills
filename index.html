@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Bills">
-<link rel="manifest" href="manifest.webmanifest">
+<script>if(!/^#s=/.test(location.hash)){const l=document.createElement("link");l.rel="manifest";l.href="manifest.webmanifest";document.head.append(l)}</script>
 <link rel="apple-touch-icon" href="card-180.png">
 <title>Bills</title>
 <meta name="robots" content="noindex">
@@ -249,6 +249,8 @@ svg{display:block}
     <div class="ph"><h2>Security</h2></div>
     <div class="row"><span class="k">Saved in</span><span class="v g" id="savedIn"></span></div>
     <div id="secBtns" class="bx"><button class="btn sec" id="lockBtn">Lock now</button><button class="btn sec" id="pwBtn">Password</button></div>
+    <button class="btn sec" id="linkBtn">Copy my set-up link</button>
+    <div class="note" id="linkNote">Use it to add Bills to another phone or computer. Keep it private.</div>
     <button class="btn sec" id="sheetBtn" hidden>Connect a Google Sheet</button>
   </section>
   <section class="pn" id="pBack" data-in="set">
@@ -419,7 +421,7 @@ function renderAcct(){
 }
 function renderSync(){
   $('#syncN').textContent=bills.length;const up=calBills.filter(x=>parse(x.date)>=today()).length,sd=String(settings.lastEmail||'');$('#mailN').textContent=mode==='sheet'?up+' coming up':'Needs your sheet';$('#scanN').textContent=/^\d{4}-\d\d-\d\d/.test(sd)?short(parse(sd.slice(0,10)))+(sd.length>11?', '+sd.slice(11,16):''):'Not yet';
-  $('#me').textContent=settings.me||'';$('#pfil').textContent=PN();const sh=mode==='sheet';$('#savedIn').textContent=sh?'Your Google Sheet':'This phone only';$('#secBtns').hidden=!sh;$('#sheetBtn').hidden=mode!=='local';
+  $('#me').textContent=settings.me||'';$('#pfil').textContent=PN();const sh=mode==='sheet';$('#savedIn').textContent=sh?'Your Google Sheet':'This phone only';$('#secBtns').hidden=$('#linkBtn').hidden=$('#linkNote').hidden=!sh;$('#sheetBtn').hidden=mode!=='local';
   const r=+settings.remind;
   $('#remLbl').textContent=r===0?'9am on the day':r===1?'9am the day before':'9am, '+r+' days before';
   document.querySelectorAll('#rem button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===r));
@@ -480,7 +482,7 @@ function openPw(){openSheet('<div class="lbl">Security</div><h2>Change password<
       try{const j=await call('changePassword',{old:String(f.get('o')),password:String(f.get('n1'))});token=j.token;lsSet('bills.tok',token);closeSheet();toast('Password changed, other devices signed out')}
       catch(x){er.textContent=x&&x.error==='wrong'?'Current password is wrong.':x&&x.error==='short'?'Use at least 8 characters.':'Couldn’t change it — try again.'}})}
 let delArm='';
-$('#lockBtn').addEventListener('click',()=>lockApp());$('#pwBtn').addEventListener('click',openPw);$('#sheetBtn').addEventListener('click',()=>{lsSet('bills.mode','');startStandalone()});
+$('#lockBtn').addEventListener('click',()=>lockApp());$('#pwBtn').addEventListener('click',openPw);$('#linkBtn').addEventListener('click',async()=>{const m=api.match(/\/s\/([\w-]+)\/exec$/);if(!m)return;const u=location.origin+location.pathname+'#s='+m[1];try{await navigator.clipboard.writeText(u);toast('Link copied')}catch(e){openSheet('<h2>Your set-up link</h2><p class="note" style="overflow-wrap:anywhere;user-select:all">'+esc(u)+'</p><button class="btn sec" data-act="close">Close</button>')}});$('#sheetBtn').addEventListener('click',()=>{lsSet('bills.mode','');startStandalone()});
 sheet.addEventListener('click',e=>{
   const it=e.target.closest('.it');if(it){openBill(it.dataset.b,it.dataset.d);return}
   const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;
@@ -527,6 +529,7 @@ function startLocal(){mode='local';const s=lsGet('bills.data',null);if(s){bills=
 function startStandalone(){
   if(lsGet('bills.mode','')==='local')return startLocal();
   api=lsGet('bills.api','')||'';token=lsGet('bills.tok','')||'';
+  const hs=location.hash.match(/^#s=([\w-]{40,120})$/);if(!api&&hs){api='https://script.google.com/macros/s/'+hs[1]+'/exec';lsSet('bills.api',api);token='';lsSet('bills.tok','')}
   if(!polling){polling=true;setInterval(()=>{if(mode==='sheet'&&document.visibilityState==='visible'&&$('#gate').hidden)load()},60000);
     document.addEventListener('visibilitychange',()=>{if(mode==='sheet'&&document.visibilityState==='visible'&&$('#gate').hidden)load()})}
   if(!api){gate('connect');return}
