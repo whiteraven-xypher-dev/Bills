@@ -20,5 +20,6 @@ Every request needs the password or a signed-in session. Passwords are stored ha
 | File | What it does |
 |---|---|
 | `index.html` | The whole app |
+| `open.html` | Hands an email link to the Outlook app |
 | `Code.gs` | The Google Sheet back end (no personal data) |
 | `manifest.webmanifest`, `sw.js`, `*.png` | Name, icons and offline support |

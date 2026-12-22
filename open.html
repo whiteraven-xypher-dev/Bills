@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#050807">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Open in Outlook</title>
+<style>html{color-scheme:dark;background:#050807}body{margin:0;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;color:#eef5f0;font:17px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;background:radial-gradient(120% 60% at 50% 0%,#134a33 0%,#050807 65%)}
+main{width:100%;max-width:380px}h1{font-size:28px;line-height:1.15;margin:0 0 8px}p{color:#9db3a7;margin:0 0 20px}a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:16px;margin-top:12px;text-decoration:none;font-weight:600}#app{background:#b9f01e;color:#0a1a05}#web{background:#133526;color:#eef5f0}[hidden]{display:none!important}</style></head>
+<body><main><h1 id="h">Opening Outlook</h1><p id="p">If your iPhone asks, tap Open.</p><a id="app">Open in the Outlook app</a><a id="web" rel="noopener">Open on the web instead</a></main>
+<script>
+// The email's id is after the # in the address, so it never leaves this device.
+(()=>{const $=i=>document.getElementById(i),m=location.hash.match(/^#([A-Za-z0-9_=-]{40,400})$/);
+if(!m){$('h').textContent='No email here';$('p').textContent='This link doesn’t point to an email.';$('app').hidden=$('web').hidden=true;return}
+const id=m[1],app='ms-outlook://emails/message/open?restID='+encodeURIComponent(id);
+$('app').href=app;$('web').href='https://outlook.live.com/owa/?ItemID='+encodeURIComponent(id.replace(/-/g,'/').replace(/_/g,'+'))+'&exvsurl=1&viewmodel=ReadMessageItem';
+if(/iPhone|iPad|Android|Macintosh/.test(navigator.userAgent))location.href=app;else{$('h').textContent='Open this email';$('p').textContent='The app link is for your phone.'}})();
+</script></body></html>
