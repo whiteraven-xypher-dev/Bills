@@ -31,7 +31,16 @@ function setup() {
 function signOutAll() { props().deleteProperty('sessions'); }
 function forgetPassword() { ['pw', 'salt', 'sessions', 'fails', 'until'].forEach(k => props().deleteProperty(k)); }
 
-function doGet() { return ContentService.createTextOutput('Bills is running.'); }
+function doGet(e) {
+  const q = (e && e.parameter && e.parameter.q) || '';
+  if (q === 'paid') {
+    const paid = {};
+    rows('Paid').forEach(r => { if (r.key) paid[r.key] = { b: r.bill, d: r.date }; });
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, paid }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  return ContentService.createTextOutput('Bills is running.');
+}
 function doPost(e) {
   let out;
   const lock = LockService.getScriptLock();
@@ -45,6 +54,11 @@ function doPost(e) {
 function handle(q) {
   const a = q && q.action;
   if (a === 'status') return { ok: true, hasPassword: !!props().getProperty('pw') };
+  if (a === 'widgetPaid') {
+    const paid = {};
+    rows('Paid').forEach(r => { if (r.key) paid[r.key] = { b: r.bill, d: r.date }; });
+    return { ok: true, paid };
+  }
   if (a === 'create') {
     if (props().getProperty('pw')) return { error: 'exists' };
     if (!goodPw(q.password)) return { error: 'short' };
