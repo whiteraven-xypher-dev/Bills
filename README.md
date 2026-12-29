@@ -23,3 +23,6 @@ Every request needs the password or a signed-in session. Passwords are stored ha
 | `open.html` | Hands an email link to the Outlook app |
 | `Code.gs` | The Google Sheet back end (no personal data) |
 | `manifest.webmanifest`, `sw.js`, `*.png` | Name, icons and offline support |
+
+## Surf dashboard
+`home/` is a separate Home Screen app at https://whiteraven-xypher-dev.github.io/Bills/home/ with surf, tides, weather, bills and drive times. Personal details are loaded from a private file on the phone and never kept in this repo.
